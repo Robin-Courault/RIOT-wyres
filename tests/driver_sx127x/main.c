@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <inttypes.h>
+#include <stdbool.h>
 
 #include "thread.h"
 #include "shell.h"
@@ -49,11 +50,49 @@
 
 #define MSG_TYPE_ISR            (0x3456)
 
+#define ID_SIZE                 (8)
+#define MSG_SIZE                (ID_SIZE*2+3+__SIZEOF_INT__+1)
+#define PING_MSG_SIZE           (MSG_SIZE+4)
+#define IAM_MSG_SIZE            (MSG_SIZE+3)
+
 static char stack[SX127X_STACKSIZE];
 static kernel_pid_t _recv_pid;
 
-static char message[32];
+static char message[128];
 static sx127x_t sx127x;
+
+static char id[ID_SIZE+1]; // +1 for EOS
+static uint8_t nMessage;
+
+const uint8_t LORACHAT_BW = LORA_BW_125_KHZ;
+const uint8_t LORACHAT_SF = 12;
+const uint8_t LORACHAT_CR = 5;
+const uint32_t LORACHAT_CH = 868100000;
+const char LORACHAT_SW[] = "34";
+const bool LORACHAT_IMPLICIT = 0;
+const bool LORACHAT_CRC = 1;
+
+typedef enum {
+    RDV, SOS, LPP, IAM, PING, PONG
+} ActionEnum;
+
+typedef struct {
+    bool have_action;
+    ActionEnum action_type;
+} Action;
+
+typedef struct {
+    bool is_canal;
+    char * name;
+} Destination;
+
+typedef struct {
+    char * id;
+    Destination destination;
+    uint8_t message_number;
+    Action action;
+    char * payload;
+} Message;
 
 int lora_setup_cmd(int argc, char **argv)
 {
@@ -548,7 +587,7 @@ int init_sx1272_cmd(int argc, char **argv)
 	    }
 
 	    _recv_pid = thread_create(stack, sizeof(stack), THREAD_PRIORITY_MAIN - 1,
-	                              THREAD_CREATE_STACKTEST, _recv_thread, NULL,
+	                              THREAD_CREATE_NO_STACKTEST, _recv_thread, NULL,
 	                              "recv_thread");
 
 	    if (_recv_pid <= KERNEL_PID_UNDEF) {
@@ -566,20 +605,188 @@ int init_sx1272_cmd(int argc, char **argv)
 // TODO add command for testing CAD
 // TODO print airtime for rx and tx
 
+uint16_t bw_const_to_mhz(uint8_t c) {
+    switch(c) {
+        case 0:
+            return 125;
+        case 1:
+            return 250;
+        case 2:
+            return 500;
+        default:
+            return 0;
+    }
+}
+
+int lorachat_setup_cmd(int argc, char **argv)
+{
+
+    // Use argc and argv like in init
+    (void)argc;
+    (void)argv;
+
+    /* Configure radio device */
+    netdev_t *netdev = &sx127x.netdev;
+
+    uint8_t lora_cr = (uint8_t)(LORACHAT_CR - 4);
+    // uint8_t lora_sf = LORACHAT_SF;
+
+    netdev->driver->set(netdev, NETOPT_BANDWIDTH,
+                        &LORACHAT_BW, sizeof(LORACHAT_BW));
+    netdev->driver->set(netdev, NETOPT_SPREADING_FACTOR,
+                        &LORACHAT_SF, sizeof(LORACHAT_SF));
+    netdev->driver->set(netdev, NETOPT_CODING_RATE,
+                        &lora_cr, sizeof(lora_cr));
+    netdev->driver->set(netdev, NETOPT_CHANNEL_FREQUENCY, &LORACHAT_CH,
+                        sizeof(LORACHAT_CH));
+    uint8_t syncword = fmt_hex_byte(LORACHAT_SW);
+    netdev->driver->set(netdev, NETOPT_SYNCWORD, &syncword,
+                        sizeof(syncword));
+    _set_opt(netdev, NETOPT_INTEGRITY_CHECK, LORACHAT_CRC, "CRC check");
+    _set_opt(netdev, NETOPT_FIXED_HEADER, LORACHAT_IMPLICIT, "implicit header");
+
+    printf("[Info] setup: configuration set with success.\n"
+           "Parameters: {"
+           "channel: %lu, "
+           "bandwidth: %u MHz, "
+           "spreading factor: %u, "
+           "coding rate: %u, "
+           "sync word: %s, "
+           "CRC: %d, "
+           "Implicit: %d"
+           "}",
+           LORACHAT_CH, bw_const_to_mhz(LORACHAT_BW), LORACHAT_SF, LORACHAT_CR, LORACHAT_SW,
+           LORACHAT_CRC, LORACHAT_IMPLICIT);
+
+    return 0;
+}
+
+int formatMessage(char** buffer, Message message) {
+    if ( message.action.have_action ) {
+        return snprintf(*buffer, PING_MSG_SIZE, "%s@%s:%d:%s:%s", message.source, message.destination, message.message_number, message.action, message.payload); // id@id:int:action:<message>
+    } else {
+        return snprintf(*buffer, PING_MSG_SIZE, "%s@%s:%d:%s", message.source, message.destination, message.message_number, message.payload); // id@id:int:<message>
+    }
+}
+
+int lenForMessage(Message message) {
+    if ( message.action.have_action ) {
+        return snprintf(NULL, 0, "%s@%s:%d:%s:%s", message.source, message.destination, message.message_number, message.action, message.payload); // id@id:int:action:<message>
+    } else {
+        return snprintf(NULL, 0, "%s@%s:%d:%s", message.source, message.destination, message.message_number, message.payload); // id@id:int:<message>
+    }
+}
+
+Message* newMessage() {
+    Message * msg = malloc(sizeof Message);
+    msg->id = id;
+    msg.
+}
+
+void freeMessage(Message* msgToFree) {
+    
+}
+
+int sendLoraChatInternal(char *cmd, Message *message) {
+    char *msgToSend[lenForMessage(*message)+1];
+    formatMessage(msgToSend, *message);
+    char *args[] = { cmd, msgToSend };
+    return send_cmd(2, args);
+}
+
+int sendLoraChat(int argc, char **argv) {
+    if (argc <= 2) {
+        puts("usage: sendLC <dest> <message>");
+        return -1;
+    }
+
+    Message *message = malloc(sizeof Message);
+    
+    return sendLoraChatInternal(argv[0], message);
+}
+
+int id_cmd(int argc, char **argv) {
+    if (argc <= 1) {
+        puts("usage: id <new id (8 bytes max)>");
+        return -1;
+    }
+
+    int newIdLen = strlen(argv[1]);
+
+    if (newIdLen < 1) {
+        puts("please to specify an id");
+        return -1;
+    }
+
+    if (newIdLen > ID_SIZE) {
+        newIdLen = ID_SIZE;
+    }
+
+    int i;
+    for (i = 0; i < newIdLen; i++)
+    {
+        id[i] = argv[1][i];
+    }
+    id[i] = '\0';
+    
+    return 0;
+}
+
+int ping_cmd(int argc, char **argv) {
+    if (argc <= 1) {
+        puts("usage: ping <receiver id>");
+        return -1;
+    }
+
+    char pingMessage[PING_MSG_SIZE];
+    formatMessage(&pingMessage, argv[1], "ping");
+
+    return sendLoraChatInternal(argv[0], message);
+}
+
+int iam_cmd(int argc, char **argv) {
+    if (argc <= 2) {
+        puts("usage: iam <dest> <name>");
+        return -1;
+    }
+
+    char iamMessage[IAM_MSG_SIZE+strlen(argv[1])];
+    formatMessage(&iamMessage, argv[1], "iam ");
+    strcat(argv[2]);
+
+    return sendLoraChatInternal(argv[0], iamMessage);
+}
+
+int join(int argc, char **argv) {
+    // TODO
+
+    return 0;
+}
+
+int leave(int argc, char **argv) {
+    // TODO
+
+    return 0;
+}
+
 static const shell_command_t shell_commands[] = {
-	{ "init",    "Initialize SX1272",     					init_sx1272_cmd },
-	{ "setup",    "Initialize LoRa modulation settings",     lora_setup_cmd },
-    { "implicit", "Enable implicit header",                  implicit_cmd },
-    { "crc",      "Enable CRC",                              crc_cmd },
-    { "payload",  "Set payload length (implicit header)",    payload_cmd },
-    { "random",   "Get random number from sx127x",           random_cmd },
-    { "syncword", "Get/Set the syncword",                    syncword_cmd },
-    { "rx_timeout", "Set the RX timeout",                    rx_timeout_cmd },
-    { "channel",  "Get/Set channel frequency (in Hz)",       channel_cmd },
-    { "register", "Get/Set value(s) of registers of sx127x", register_cmd },
-    { "send",     "Send raw payload string",                 send_cmd },
-    { "listen",   "Start raw payload listener",              listen_cmd },
-    { "reset",    "Reset the sx127x device",                 reset_cmd },
+	{ "init",    "Initialize SX1272",     					            init_sx1272_cmd },
+	{ "setup",    "Initialize LoRa modulation settings",                lora_setup_cmd },
+    { "implicit", "Enable implicit header",                             implicit_cmd },
+    { "crc",      "Enable CRC",                                         crc_cmd },
+    { "payload",  "Set payload length (implicit header)",               payload_cmd },
+    { "random",   "Get random number from sx127x",                      random_cmd },
+    { "syncword", "Get/Set the syncword",                               syncword_cmd },
+    { "rx_timeout", "Set the RX timeout",                               rx_timeout_cmd },
+    { "channel",  "Get/Set channel frequency (in Hz)",                  channel_cmd },
+    { "register", "Get/Set value(s) of registers of sx127x",            register_cmd },
+    { "send",     "Send raw payload string",                            send_cmd },
+    { "listen",   "Start raw payload listener",                         listen_cmd },
+    { "reset",    "Reset the sx127x device",                            reset_cmd },
+    { "setup_lorachat", "Setup the device for LoRaChat communication",  lorachat_setup_cmd },
+    { "id", "set your id",                                              id_cmd },
+    { "ping", "send a ping msg to someone",                             ping_cmd },
+    { "iam", "send an iam msg to someone",                              iam_cmd },
     { NULL, NULL, NULL }
 };
 
