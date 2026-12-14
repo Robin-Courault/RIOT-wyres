@@ -74,6 +74,8 @@ const char LORACHAT_SW[] = "34";
 const bool LORACHAT_IMPLICIT = 0;
 const bool LORACHAT_CRC = 1;
 
+Message m;
+
 int lora_setup_cmd(int argc, char **argv)
 {
 
@@ -474,7 +476,7 @@ int payload_cmd(int argc, char **argv)
     return 0;
 }
 
-
+void handle_message(Message m);
 
 static void _event_cb(netdev_t *dev, netdev_event_t event)
 {
@@ -504,6 +506,9 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
                 message, (int)len,
                 packet_info.rssi, (int)packet_info.snr,
                 sx127x_get_time_on_air((const sx127x_t *)dev, len));
+            
+            parseMessage(&m, message);
+
             break;
 
         case NETDEV_EVENT_TX_COMPLETE:

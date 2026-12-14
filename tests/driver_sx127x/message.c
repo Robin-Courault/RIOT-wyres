@@ -6,8 +6,8 @@
 #include "message.h"
 
 // UTILS
-const static int action_number = 7;
-const static char *action_strings[] = {"RDV",  "SOS",  "LPP", "IAM",
+static const int action_number = 7;
+static const char *action_strings[] = {"RDV",  "SOS",  "LPP", "IAM",
                                        "PING", "PONG", "NONE"};
 /*
  * Parse une action en un enum
