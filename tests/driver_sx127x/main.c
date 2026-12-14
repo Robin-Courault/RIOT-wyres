@@ -701,9 +701,9 @@ int ping_cmd(int argc, char **argv) {
     }
 
     Message *message = malloc(sizeof(Message));
-    message->destination.name = strdup(argv[1]);
-    message->action.action_type = PING;
-    message->action.have_action = true;
+    // TODO: check if argv[1] is a channel
+    setDest(message, argv[1], false);
+    setAction(message, PING);
 
     return send_lora_chat_internal(argv[0], message);
 }
@@ -714,15 +714,15 @@ int iam_cmd(int argc, char **argv) {
         return -1;
     }
 
-    Message * message = newMessage();
-    message->destination.name = strdup(argv[1]);
-    message->action.action_type = IAM;
-    message->action.have_action = true;
+    Message * message = malloc(sizeof(Message));
+    // TODO: check if argv[1] is a channel
+    setDest(message, argv[1], false);
+    setAction(message, IAM);
 
     int payloadSize = snprintf(NULL, 0, "Companion de %s", argv[2]);
-    char * tempPayload = malloc(payloadSize);
+    char tempPayload[payloadSize];
     snprintf(tempPayload, payloadSize, "Companion de %s", argv[2]);
-    message->payload = tempPayload;
+    setPayload(message, tempPayload);
 
     return send_lora_chat_internal(argv[0], message);
 }
