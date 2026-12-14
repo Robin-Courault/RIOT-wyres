@@ -63,10 +63,11 @@ static kernel_pid_t _recv_pid;
 static char message[128];
 static sx127x_t sx127x;
 
-static Message msgToSend;
-static Message msgReceived; 
+static Message msg_to_send;
+static Message msg_received; 
 static char id[ID_SIZE+1]; // +1 for EOS
-static uint8_t nMessage;
+static uint8_t n_message;
+static char channel_joined[ID_SIZE+1];
 
 const uint8_t LORACHAT_BW = LORA_BW_125_KHZ;
 const uint8_t LORACHAT_SF = 12;
@@ -645,26 +646,32 @@ int lorachat_setup_cmd(int argc, char **argv)
 
 int send_lora_chat_internal(char *cmd, Message *message) {
     setSrc(message, id);
-    setMessageNumber(message, nMessage);
+    setMessageNumber(message, n_message);
 
-    char msgToSend[MAX_MSG_LEN];
-    serialized(message, msgToSend);
-    char *args[] = { cmd, msgToSend };
+    char msg_to_send[MAX_MSG_LEN];
+    serialized(message, msg_to_send);
+    char *args[] = { cmd, msg_to_send };
     int returnCode = send_cmd(2, args);
+
+    n_message++;
     return returnCode;
 }
 
 int send_lora_chat_cmd(int argc, char **argv) {
     if (argc <= 2) {
-        puts("usage: sendLC <dest> <message>");
+        puts("usage: sendLC <dest: id or #channel_id> <message>");
         return -1;
     }
 
-    // TODO: check if argv[1] is a channel
-    setDest(&msgToSend, argv[1], false);
-    setPayload(&msgToSend, argv[2]);
+    if (argv[1][0] == '#') {
+        setDest(&msg_to_send, &argv[1][1], true);
+    } else {
+        setDest(&msg_to_send, argv[1], false);
+    }
     
-    return send_lora_chat_internal(argv[0], &msgToSend);
+    setPayload(&msg_to_send, argv[2]);
+    
+    return send_lora_chat_internal(argv[0], &msg_to_send);
 }
 
 int id_cmd(int argc, char **argv) {
@@ -696,33 +703,41 @@ int id_cmd(int argc, char **argv) {
 
 int ping_cmd(int argc, char **argv) {
     if (argc <= 1) {
-        puts("usage: ping <receiver id>");
+        puts("usage: ping <dest: id or #channel_id>");
         return -1;
     }
 
-    // TODO: check if argv[1] is a channel
-    setDest(&msgToSend, argv[1], false);
-    setAction(&msgToSend, PING);
+    if (argv[1][0] == '#') {
+        setDest(&msg_to_send, &argv[1][1], true);
+    } else {
+        setDest(&msg_to_send, argv[1], false);
+    }
 
-    return send_lora_chat_internal(argv[0], &msgToSend);
+    setAction(&msg_to_send, PING);
+
+    return send_lora_chat_internal(argv[0], &msg_to_send);
 }
 
 int iam_cmd(int argc, char **argv) {
     if (argc <= 2) {
-        puts("usage: iam <dest> <name>");
+        puts("usage: iam <dest: id or #channel_id> <name>");
         return -1;
     }
 
-    // TODO: check if argv[1] is a channel
-    setDest(&msgToSend, argv[1], false);
-    setAction(&msgToSend, IAM);
+    if (argv[1][0] == '#') {
+        setDest(&msg_to_send, &argv[1][1], true);
+    } else {
+        setDest(&msg_to_send, argv[1], false);
+    }
+
+    setAction(&msg_to_send, IAM);
 
     int payloadSize = snprintf(NULL, 0, "Companion de %s", argv[2]);
     char tempPayload[payloadSize];
     snprintf(tempPayload, payloadSize, "Companion de %s", argv[2]);
-    setPayload(&msgToSend, tempPayload);
+    setPayload(&msg_to_send, tempPayload);
 
-    return send_lora_chat_internal(argv[0], &msgToSend);
+    return send_lora_chat_internal(argv[0], &msg_to_send);
 }
 
 int join(int argc, char **argv) {
