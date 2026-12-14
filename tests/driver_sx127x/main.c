@@ -486,30 +486,84 @@ int payload_cmd(int argc, char **argv)
     return 0;
 }
 
-void handle_message(Message m) {
-    switch (m.action) {
+bool isDest(Message m) {
+    if (! m.is_channel && (strcmp(m.dest, id) == 0 || strcmp(m.dest, "*") == 0)) {
+        return true;
+
+    } else if (m.is_channel) {
+        return true;
+
+    }
+
+    return false;
+}
+
+
+int send_lora_chat_internal(char *cmd, Message *message) {
+    setSrc(message, id);
+    setMessageNumber(message, nMessage);
+
+    char msgToSend[MAX_MSG_LEN];
+    serialized(message, msgToSend);
+    char *args[] = { cmd, msgToSend };
+    int returnCode = send_cmd(2, args);
+    return returnCode;
+}
+
+
+void send_pong(Message m, netdev_lora_rx_info_t packet_info) {
+    return; 
+
+    setDest(&msgToSend, m.src, false);
+    setAction(&msgToSend, PONG);
+    
+    int payloadSize = snprintf(NULL, 0, "RSSI: %i, SNR: %i",
+        packet_info.rssi, (int)packet_info.snr) + 1;
+    
+    char tempPayload[payloadSize];
+    
+    snprintf(tempPayload, payloadSize, "RSSI: %i, SNR: %i",
+            packet_info.rssi, (int)packet_info.snr);
+
+    setPayload(&msgToSend, tempPayload);
+    
+
+    //send_lora_chat_internal("pong", &msgToSend);
+}
+
+void handle_message(Message m, netdev_lora_rx_info_t packet_info) {
+
+    if (isDest(m)) {
+        switch (m.action) {
         case RDV:
-            printf("RDV");
+            printf("RDV\n");
             break;
         case SOS:
-            printf("SOS");
+            printf("SOS\n");
             break;
         case LPP:
             break;
         case IAM:
             break;
         case PING:
-            printf("Ping");
+            printf("Ping\n");
+            send_pong(m, packet_info);
             break;
+
         case PONG:
             printf("Response from %s: %s", m.src, m.payload);
             break;
         
         case NONE: 
         default:
-            printf("Undefined");
+            printf("Undefined\n");
 
+        }
+    } else {
+        printf("Ignoring\n");
     }
+
+    
 }
 
 
@@ -534,16 +588,16 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
             break;
 
         case NETDEV_EVENT_RX_COMPLETE:
-            len = dev->driver->recv(dev, NULL, 0, 0);
-            dev->driver->recv(dev, message, len, &packet_info);
-            printf(
+            //len = dev->driver->recv(dev, NULL, 0, 0);
+            //dev->driver->recv(dev, message, len, &packet_info);
+            /*printf(
                 "{Payload: \"%s\" (%d bytes), RSSI: %i, SNR: %i, TOA: %" PRIu32 "}\n",
                 message, (int)len,
                 packet_info.rssi, (int)packet_info.snr,
                 sx127x_get_time_on_air((const sx127x_t *)dev, len));
-            
-            parseMessage(&msg_received, message);
-            handle_message(msg_received);
+            */
+            parseMessage(&msgReceived, message);
+            handle_message(msgReceived, packet_info);
 
             break;
 
@@ -680,19 +734,6 @@ int lorachat_setup_cmd(int argc, char **argv)
            LORACHAT_CRC, LORACHAT_IMPLICIT);
 
     return 0;
-}
-
-int send_lora_chat_internal(char *cmd, Message *message) {
-    setSrc(message, id);
-    setMessageNumber(message, n_message);
-
-    char msg_to_send[MAX_MSG_LEN];
-    serialized(message, msg_to_send);
-    char *args[] = { cmd, msg_to_send };
-    int returnCode = send_cmd(2, args);
-
-    n_message++;
-    return returnCode;
 }
 
 int send_lora_chat_cmd(int argc, char **argv) {
