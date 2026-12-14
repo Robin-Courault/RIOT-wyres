@@ -815,7 +815,7 @@ int iam_cmd(int argc, char **argv) {
     if (coord_is_set) {
         int payloadSize = snprintf(NULL, 0, "Companion de %s %.5f,%.5f", argv[2], current_coords.latitude, current_coords.longitude) + 1;
         char tempPayload[payloadSize];
-        snprintf(tempPayload, payloadSize, "Companion de %s", argv[2]);
+        snprintf(tempPayload, payloadSize, "Companion de %s %.5f,%.5f", argv[2]);
         setPayload(&msg_to_send, tempPayload);
 
         return send_lora_chat_internal(argv[0], &msg_to_send);
@@ -844,9 +844,9 @@ int sos_cmd(int argc, char **argv) {
         snprintf(tempPayload, payloadSize, "%.5f,%.5f", current_coords.latitude, current_coords.longitude);
         setPayload(&msg_to_send, tempPayload);
     } else {
-        int payloadSize = snprintf(NULL, 0, "%.5f,%.5f", argv[1], argv[2]) + 1;
+        int payloadSize = snprintf(NULL, 0, "%s,%s", argv[1], argv[2]) + 1;
         char tempPayload[payloadSize];
-        snprintf(tempPayload, payloadSize, "%.5f,%.5f", argv[1], argv[2]);
+        snprintf(tempPayload, payloadSize, "%s,%s", argv[1], argv[2]);
         setPayload(&msg_to_send, tempPayload);
     }
 
