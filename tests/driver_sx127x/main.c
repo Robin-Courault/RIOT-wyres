@@ -812,8 +812,8 @@ int iam_cmd(int argc, char **argv) {
 
     setAction(&msg_to_send, IAM);
 
-    int payloadSize = snprintf(NULL, 0, "Companion de %s", argv[2]);
-    char tempPayload[payloadSize + 1];
+    int payloadSize = snprintf(NULL, 0, "Companion de %s", argv[2]) + 1;
+    char tempPayload[payloadSize];
     snprintf(tempPayload, payloadSize, "Companion de %s", argv[2]);
     setPayload(&msg_to_send, tempPayload);
 
@@ -821,7 +821,7 @@ int iam_cmd(int argc, char **argv) {
 }
 
 int sos_cmd(int argc, char **argv) {
-    if (argc <= 3 && !coord_is_set) {
+    if (argc < 3 && !coord_is_set) {
         puts("usage: sos <latitude (required only if not set previously)> <longitude (required only if not set previously)>");
         return -1;
     }
@@ -830,14 +830,14 @@ int sos_cmd(int argc, char **argv) {
     setAction(&msg_to_send, SOS);
 
     if (coord_is_set && argc <= 1) {
-        int payloadSize = snprintf(NULL, 0, "%.5f,%.5f", current_coords.latitude, current_coords.longitude);
-        char tempPayload[payloadSize + 1];
+        int payloadSize = snprintf(NULL, 0, "%.5f,%.5f", current_coords.latitude, current_coords.longitude) + 1;
+        char tempPayload[payloadSize];
         snprintf(tempPayload, payloadSize, "%.5f,%.5f", current_coords.latitude, current_coords.longitude);
         setPayload(&msg_to_send, tempPayload);
     } else {
-        int payloadSize = snprintf(NULL, 0, "%s,%s", argv[1], argv[2]);
-        char tempPayload[payloadSize + 1];
-        snprintf(tempPayload, payloadSize, "%s,%s", argv[1], argv[2]);
+        int payloadSize = snprintf(NULL, 0, "%.5f,%.5f", argv[1], argv[2]) + 1;
+        char tempPayload[payloadSize];
+        snprintf(tempPayload, payloadSize, "%.5f,%.5f", argv[1], argv[2]);
         setPayload(&msg_to_send, tempPayload);
     }
 
