@@ -647,7 +647,7 @@ int send_lora_chat_internal(char *cmd, Message *message) {
     setSrc(message, id);
     setMessageNumber(message, nMessage);
 
-    char *msgToSend[MAX_MSG_LEN];
+    char msgToSend[MAX_MSG_LEN];
     serialized(message, msgToSend);
     char *args[] = { cmd, msgToSend };
     int returnCode = send_cmd(2, args);
