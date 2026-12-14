@@ -77,6 +77,7 @@ const char LORACHAT_SW[] = "34";
 const bool LORACHAT_IMPLICIT = 0;
 const bool LORACHAT_CRC = 1;
 
+
 int lora_setup_cmd(int argc, char **argv)
 {
 
@@ -477,6 +478,31 @@ int payload_cmd(int argc, char **argv)
     return 0;
 }
 
+void handle_message(Message m) {
+    switch (m.action) {
+        case RDV:
+            printf("RDV");
+            break;
+        case SOS:
+            printf("SOS");
+            break;
+        case LPP:
+            break;
+        case IAM:
+            break;
+        case PING:
+            printf("Ping");
+            break;
+        case PONG:
+            printf("Response from %s: %s", m.src, m.payload);
+            break;
+        
+        case NONE: 
+        default:
+            printf("Undefined");
+
+    }
+}
 
 
 static void _event_cb(netdev_t *dev, netdev_event_t event)
@@ -507,6 +533,10 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
                 message, (int)len,
                 packet_info.rssi, (int)packet_info.snr,
                 sx127x_get_time_on_air((const sx127x_t *)dev, len));
+            
+            parseMessage(&msg_received, message);
+            handle_message(msg_received);
+
             break;
 
         case NETDEV_EVENT_TX_COMPLETE:
@@ -733,8 +763,26 @@ int iam_cmd(int argc, char **argv) {
     setAction(&msg_to_send, IAM);
 
     int payloadSize = snprintf(NULL, 0, "Companion de %s", argv[2]);
-    char tempPayload[payloadSize];
+    char tempPayload[payloadSize + 1];
     snprintf(tempPayload, payloadSize, "Companion de %s", argv[2]);
+    setPayload(&msg_to_send, tempPayload);
+
+    return send_lora_chat_internal(argv[0], &msg_to_send);
+}
+
+int sos_cmd(int argc, char **argv) {
+    if (argc <= 1) {
+        puts("usage: sos <position>");
+        return -1;
+    }
+
+    // TODO: check if argv[1] is a channel
+    setDest(&msg_to_send, "*", false);
+    setAction(&msg_to_send, SOS);
+
+    int payloadSize = snprintf(NULL, 0, "SOS at %s ", argv[1]);
+    char tempPayload[payloadSize + 1];
+    snprintf(tempPayload, payloadSize, "SOS at %s ", argv[1]);
     setPayload(&msg_to_send, tempPayload);
 
     return send_lora_chat_internal(argv[0], &msg_to_send);
@@ -782,6 +830,7 @@ static const shell_command_t shell_commands[] = {
     { "id", "set your id",                                              id_cmd },
     { "ping", "send a ping msg to someone",                             ping_cmd },
     { "iam", "send an iam msg to someone",                              iam_cmd },
+    { "sos", "send an sos msg to everyone",                             sos_cmd },
     { "sendLC", "send a message using LoraChat",                        send_lora_chat_cmd },
     { "join", "join a channel",                                         join_cmd },
     { "leave", "leave a channel",                                       leave_cmd },
