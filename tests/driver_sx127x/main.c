@@ -776,7 +776,6 @@ int sos_cmd(int argc, char **argv) {
         return -1;
     }
 
-    // TODO: check if argv[1] is a channel
     setDest(&msg_to_send, "*", false);
     setAction(&msg_to_send, SOS);
 
