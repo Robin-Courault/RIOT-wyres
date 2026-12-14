@@ -730,8 +730,10 @@ int iam_cmd(int argc, char **argv) {
     return send_lora_chat_internal(argv[0], &msgToSend);
 }
 
+/*
 int join(int argc, char **argv) {
     // TODO
+
 
     return 0;
 }
@@ -741,6 +743,7 @@ int leave(int argc, char **argv) {
 
     return 0;
 }
+*/
 
 static const shell_command_t shell_commands[] = {
 	{ "init",    "Initialize SX1272",     					            init_sx1272_cmd },
