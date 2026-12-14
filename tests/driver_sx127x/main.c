@@ -77,6 +77,14 @@ const char LORACHAT_SW[] = "34";
 const bool LORACHAT_IMPLICIT = 0;
 const bool LORACHAT_CRC = 1;
 
+typedef struct {
+  float longitude;
+  float latitude;
+  float altitude;
+} Coords;
+
+static Coords current_coords;
+static bool coord_is_set = false;
 
 int lora_setup_cmd(int argc, char **argv)
 {
@@ -771,18 +779,25 @@ int iam_cmd(int argc, char **argv) {
 }
 
 int sos_cmd(int argc, char **argv) {
-    if (argc <= 1) {
-        puts("usage: sos <position>");
+    if (argc <= 3 && !coord_is_set) {
+        puts("usage: sos <latitude (required only if not set previously)> <longitude (required only if not set previously)>");
         return -1;
     }
 
     setDest(&msg_to_send, "*", false);
     setAction(&msg_to_send, SOS);
 
-    int payloadSize = snprintf(NULL, 0, "SOS at %s ", argv[1]);
-    char tempPayload[payloadSize + 1];
-    snprintf(tempPayload, payloadSize, "SOS at %s ", argv[1]);
-    setPayload(&msg_to_send, tempPayload);
+    if (coord_is_set && argc <= 1) {
+        int payloadSize = snprintf(NULL, 0, "%.5f,%.5f", current_coords.latitude, current_coords.longitude);
+        char tempPayload[payloadSize + 1];
+        snprintf(tempPayload, payloadSize, "%.5f,%.5f", current_coords.latitude, current_coords.longitude);
+        setPayload(&msg_to_send, tempPayload);
+    } else {
+        int payloadSize = snprintf(NULL, 0, "%.5f,%.5f", argv[1], argv[2]);
+        char tempPayload[payloadSize + 1];
+        snprintf(tempPayload, payloadSize, "%.5f,%.5f", argv[1], argv[2]);
+        setPayload(&msg_to_send, tempPayload);
+    }
 
     return send_lora_chat_internal(argv[0], &msg_to_send);
 }
@@ -811,6 +826,24 @@ int leave_cmd(int argc, char **argv) {
     return 0;
 }
 
+int set_coordinates_cmd(int argc, char **argv) {
+    if (argc <= 2) {
+        puts("usage: set_coords <latitude> <longitude> <?altitude>");
+        return -1;
+    }
+
+    coord_is_set = true;
+
+    current_coords.latitude = strtof(argv[1], NULL);
+    current_coords.longitude = strtof(argv[2], NULL);
+
+    if (argc >= 3) {
+        current_coords.altitude = strtof(argv[3], NULL);
+    } else {
+        current_coords.altitude = 0.0f;
+    }
+}
+
 static const shell_command_t shell_commands[] = {
 	{ "init",    "Initialize SX1272",     					            init_sx1272_cmd },
 	{ "setup",    "Initialize LoRa modulation settings",                lora_setup_cmd },
@@ -833,6 +866,7 @@ static const shell_command_t shell_commands[] = {
     { "sendLC", "send a message using LoraChat",                        send_lora_chat_cmd },
     { "join", "join a channel",                                         join_cmd },
     { "leave", "leave a channel",                                       leave_cmd },
+    { "set_coords", "set coordinates",                                  set_coordinates_cmd },
     { NULL, NULL, NULL }
 };
 
