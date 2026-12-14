@@ -6,8 +6,8 @@
 #include "message.h"
 
 // UTILS
-const static int action_number = 7;
-const static char *action_strings[] = {"RDV",  "SOS",  "LPP", "IAM",
+static const int action_number = 7;
+static const char *action_strings[] = {"RDV",  "SOS",  "LPP", "IAM",
                                        "PING", "PONG", "NONE"};
 /*
  * Parse une action en un enum
@@ -67,21 +67,26 @@ const char *getPayload(const Message *msg) { return msg->payload; }
 // SERIALIZATION
 
 void serialized(const Message *msg, char *buffer) {
+  int written = 0;
   if (msg->action != NONE && msg->is_channel) {
-    snprintf(buffer, MAX_MSG_LEN, "%s#%s:%d/%s:%s", msg->src, msg->dest,
+    written =snprintf(buffer, MAX_MSG_LEN, "%s#%s:%d/%s:%s", msg->src, msg->dest,
              msg->message_number, action_strings[msg->action], msg->payload);
   }
   if (msg->action == NONE && msg->is_channel) {
-    snprintf(buffer, MAX_MSG_LEN, "%s#%s:%d:%s", msg->src, msg->dest,
+    written =snprintf(buffer, MAX_MSG_LEN, "%s#%s:%d:%s", msg->src, msg->dest,
              msg->message_number, msg->payload);
   }
   if (msg->action != NONE && !msg->is_channel) {
-    snprintf(buffer, MAX_MSG_LEN, "%s@%s:%d/%s:%s", msg->src, msg->dest,
+    written =snprintf(buffer, MAX_MSG_LEN, "%s@%s:%d/%s:%s", msg->src, msg->dest,
              msg->message_number, action_strings[msg->action], msg->payload);
   }
   if (msg->action == NONE && !msg->is_channel) {
-    snprintf(buffer, MAX_MSG_LEN, "%s@%s:%d:%s", msg->src, msg->dest,
+    written =snprintf(buffer, MAX_MSG_LEN, "%s@%s:%d:%s", msg->src, msg->dest,
              msg->message_number, msg->payload);
+  }
+
+  if(written <= 0 || written >= MAX_MSG_LEN){
+      printf("Too long,truncated");
   }
 }
 
