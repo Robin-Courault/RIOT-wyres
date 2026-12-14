@@ -740,14 +740,26 @@ int iam_cmd(int argc, char **argv) {
     return send_lora_chat_internal(argv[0], &msg_to_send);
 }
 
-int join(int argc, char **argv) {
-    // TODO
+int join_cmd(int argc, char **argv) {
+    if (argc <= 1 || strlen(argv[2] > ID_SIZE)) {
+        puts("usage: join <channel_id (8 bytes max)>");
+        return -1;
+    }
+
+    strcpy(channel_joined, argv[2]);
+    printf("channel %s joined", channel_joined);
 
     return 0;
 }
 
-int leave(int argc, char **argv) {
-    // TODO
+int leave_cmd(int argc, char **argv) {
+    if (argc >= 1) {
+        puts("usage: leave");
+        return -1;
+    }
+
+    channel_joined[0] = "\0";
+    puts("channel left");
 
     return 0;
 }
@@ -771,6 +783,8 @@ static const shell_command_t shell_commands[] = {
     { "ping", "send a ping msg to someone",                             ping_cmd },
     { "iam", "send an iam msg to someone",                              iam_cmd },
     { "sendLC", "send a message using LoraChat",                        send_lora_chat_cmd },
+    { "join", "join a channel",                                         join_cmd },
+    { "leave", "leave a channel",                                       leave_cmd },
     { NULL, NULL, NULL }
 };
 
