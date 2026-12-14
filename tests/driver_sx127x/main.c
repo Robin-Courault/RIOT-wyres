@@ -43,6 +43,8 @@
 
 #include "fmt.h"
 
+#include "./message.h"
+
 #define SX127X_LORA_MSG_QUEUE   (16U)
 #ifndef SX127X_STACKSIZE
 #define SX127X_STACKSIZE        (THREAD_STACKSIZE_DEFAULT)
@@ -51,9 +53,9 @@
 #define MSG_TYPE_ISR            (0x3456)
 
 #define ID_SIZE                 (8)
-#define MSG_SIZE                (ID_SIZE*2+3+__SIZEOF_INT__+1)
-#define PING_MSG_SIZE           (MSG_SIZE+4)
-#define IAM_MSG_SIZE            (MSG_SIZE+3)
+#define MIN_MSG_SIZE                (ID_SIZE*2+3+__SIZEOF_INT__+1)
+#define PING_MIN_MSG_SIZE           (MIN_MSG_SIZE+4)
+#define IAM_MIN_MSG_SIZE            (MIN_MSG_SIZE+3)
 
 static char stack[SX127X_STACKSIZE];
 static kernel_pid_t _recv_pid;
@@ -71,28 +73,6 @@ const uint32_t LORACHAT_CH = 868100000;
 const char LORACHAT_SW[] = "34";
 const bool LORACHAT_IMPLICIT = 0;
 const bool LORACHAT_CRC = 1;
-
-typedef enum {
-    RDV, SOS, LPP, IAM, PING, PONG
-} ActionEnum;
-
-typedef struct {
-    bool have_action;
-    ActionEnum action_type;
-} Action;
-
-typedef struct {
-    bool is_canal;
-    char * name;
-} Destination;
-
-typedef struct {
-    char * source;
-    Destination destination;
-    uint8_t message_number;
-    Action action;
-    char * payload;
-} Message;
 
 int lora_setup_cmd(int argc, char **argv)
 {
@@ -661,83 +641,30 @@ int lorachat_setup_cmd(int argc, char **argv)
     return 0;
 }
 
-const char * convertActionEnumToActionStr(ActionEnum action) {
-    switch (action) {
-        case RDV:
-            return "rdv";
-        case SOS:
-            return "sos";
-        case LPP:
-            return "lpp";
-        case IAM:
-            return "iam";
-        case PING:
-            return "ping";
-        case PONG:
-            return "pong";
-    }
-    return "unknown";
-}
+int send_lora_chat_internal(char *cmd, Message *message) {
+    setSrc(message, id);
+    setMessageNumber(message, nMessage);
 
-int formatMessage(char** buffer, Message message) {
-    if ( message.action.have_action ) {
-        return snprintf(*buffer, PING_MSG_SIZE, "%s@%s:%d:%s %s", message.source, message.destination.name, message.message_number, convertActionEnumToActionStr(message.action), message.payload); // id_sender@id_receiver:num_msg:action <message>
-    } else {
-        return snprintf(*buffer, PING_MSG_SIZE, "%s@%s:%d:%s", message.source, message.destination.name, message.message_number, message.payload); // id_sender@id_receiver:num_msg:<message>
-    }
-}
-
-int lenForMessage(Message message) {
-    if ( message.action.have_action ) {
-        return snprintf(NULL, 0, "%s@%s:%d:%s:%s", message.source, message.destination.name, message.message_number, message.action, message.payload); // id_sender@id_receiver:num_msg:action <message>
-    } else {
-        return snprintf(NULL, 0, "%s@%s:%d:%s", message.source, message.destination.name, message.message_number, message.payload); // id_sender@id_receiver:num_msg:<message>
-    }
-}
-
-Message* newMessage() {
-    Message *msg = malloc(sizeof(Message));
-    if (msg == NULL) return NULL;
-
-    msg->source = strdup(id);
-    msg->action.have_action = false;
-    msg->destination.is_canal = false;
-    msg->destination.name = NULL;
-    msg->message_number = nMessage;
-    msg->payload = NULL;
-
-    return msg;
-}
-
-void freeMessage(Message* msgToFree) {
-    if (msgToFree == NULL) return;
-    free(msgToFree->source);
-    free(msgToFree->destination.name);
-    free(msgToFree->payload);
-    free(msgToFree);
-}
-
-int sendLoraChatInternal(char *cmd, Message *message) {
-    char *msgToSend[lenForMessage(*message)+1];
-    formatMessage(msgToSend, *message);
+    char *msgToSend[MAX_MSG_LEN];
+    serialized(message, msgToSend);
     char *args[] = { cmd, msgToSend };
-
     int returnCode = send_cmd(2, args);
-    freeMessage(message);
+    free(message);
     return returnCode;
 }
 
-int sendLoraChat_cmd(int argc, char **argv) {
+int send_lora_chat_cmd(int argc, char **argv) {
     if (argc <= 2) {
         puts("usage: sendLC <dest> <message>");
         return -1;
     }
 
-    Message *message = malloc(sizeof Message);
-    message->destination.name = strdup(argv[1]);
-    message->payload = strdup(argv[2]);
+    Message *message = malloc(sizeof(Message));
+    // TODO: check if argv[1] is a channel
+    setDest(message, argv[1], false);
+    setPayload(message, argv[2]);
     
-    return sendLoraChatInternal(argv[0], message);
+    return send_lora_chat_internal(argv[0], message);
 }
 
 int id_cmd(int argc, char **argv) {
@@ -773,12 +700,12 @@ int ping_cmd(int argc, char **argv) {
         return -1;
     }
 
-    Message * message = newMessage();
+    Message *message = malloc(sizeof(Message));
     message->destination.name = strdup(argv[1]);
     message->action.action_type = PING;
     message->action.have_action = true;
 
-    return sendLoraChatInternal(argv[0], message);
+    return send_lora_chat_internal(argv[0], message);
 }
 
 int iam_cmd(int argc, char **argv) {
@@ -797,7 +724,7 @@ int iam_cmd(int argc, char **argv) {
     snprintf(tempPayload, payloadSize, "Companion de %s", argv[2]);
     message->payload = tempPayload;
 
-    return sendLoraChatInternal(argv[0], message);
+    return send_lora_chat_internal(argv[0], message);
 }
 
 int join(int argc, char **argv) {
@@ -830,7 +757,7 @@ static const shell_command_t shell_commands[] = {
     { "id", "set your id",                                              id_cmd },
     { "ping", "send a ping msg to someone",                             ping_cmd },
     { "iam", "send an iam msg to someone",                              iam_cmd },
-    { "sendLC", "send a message using LoraChat",                        sendLoraChat_cmd },
+    { "sendLC", "send a message using LoraChat",                        send_lora_chat_cmd },
     { NULL, NULL, NULL }
 };
 
