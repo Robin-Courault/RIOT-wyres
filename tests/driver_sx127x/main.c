@@ -477,7 +477,31 @@ int payload_cmd(int argc, char **argv)
     return 0;
 }
 
-void handle_message(Message m);
+void handle_message(Message m) {
+    switch (m.action) {
+        case RDV:
+            printf("RDV");
+            break;
+        case SOS:
+            printf("SOS");
+            break;
+        case LPP:
+            break;
+        case IAM:
+            break;
+        case PING:
+            printf("Ping");
+            break;
+        case PONG:
+            printf("Response from %s: %s", m.src, m.payload);
+            break;
+        
+        case NONE: 
+        default:
+            printf("Undefined");
+
+    }
+}
 
 
 static void _event_cb(netdev_t *dev, netdev_event_t event)
@@ -510,6 +534,7 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
                 sx127x_get_time_on_air((const sx127x_t *)dev, len));
             
             parseMessage(&msgReceived, message);
+            handle_message(msgReceived);
 
             break;
 
@@ -723,8 +748,26 @@ int iam_cmd(int argc, char **argv) {
     setAction(&msgToSend, IAM);
 
     int payloadSize = snprintf(NULL, 0, "Companion de %s", argv[2]);
-    char tempPayload[payloadSize];
+    char tempPayload[payloadSize + 1];
     snprintf(tempPayload, payloadSize, "Companion de %s", argv[2]);
+    setPayload(&msgToSend, tempPayload);
+
+    return send_lora_chat_internal(argv[0], &msgToSend);
+}
+
+int sos_cmd(int argc, char **argv) {
+    if (argc <= 1) {
+        puts("usage: sos <position>");
+        return -1;
+    }
+
+    // TODO: check if argv[1] is a channel
+    setDest(&msgToSend, "*", false);
+    setAction(&msgToSend, SOS);
+
+    int payloadSize = snprintf(NULL, 0, "SOS at %s ", argv[1]);
+    char tempPayload[payloadSize + 1];
+    snprintf(tempPayload, payloadSize, "SOS at %s ", argv[1]);
     setPayload(&msgToSend, tempPayload);
 
     return send_lora_chat_internal(argv[0], &msgToSend);
@@ -763,6 +806,7 @@ static const shell_command_t shell_commands[] = {
     { "id", "set your id",                                              id_cmd },
     { "ping", "send a ping msg to someone",                             ping_cmd },
     { "iam", "send an iam msg to someone",                              iam_cmd },
+    { "sos", "send an sos msg to everyone",                             sos_cmd },
     { "sendLC", "send a message using LoraChat",                        send_lora_chat_cmd },
     { NULL, NULL, NULL }
 };
