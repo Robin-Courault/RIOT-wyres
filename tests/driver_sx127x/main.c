@@ -829,7 +829,7 @@ int sos_cmd(int argc, char **argv) {
     setDest(&msg_to_send, "*", false);
     setAction(&msg_to_send, SOS);
 
-    if (coord_is_set && argc <= 1) {
+    if (argc < 3) {
         int payloadSize = snprintf(NULL, 0, "%.5f,%.5f", current_coords.latitude, current_coords.longitude) + 1;
         char tempPayload[payloadSize];
         snprintf(tempPayload, payloadSize, "%.5f,%.5f", current_coords.latitude, current_coords.longitude);
@@ -876,16 +876,11 @@ int set_coordinates_cmd(int argc, char **argv) {
         return -1;
     }
 
-    coord_is_set = true;
-
     current_coords.latitude = strtof(argv[1], NULL);
     current_coords.longitude = strtof(argv[2], NULL);
+    current_coords.altitude  = (argc >= 4) ? strtof(argv[3], NULL) : 0.0f;
 
-    if (argc >= 3) {
-        current_coords.altitude = strtof(argv[3], NULL);
-    } else {
-        current_coords.altitude = 0.0f;
-    }
+    coord_is_set = true;
 
     return 0;
 }
