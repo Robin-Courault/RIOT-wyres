@@ -501,11 +501,11 @@ bool isDest(Message m) {
 
 int send_lora_chat_internal(char *cmd, Message *message) {
     setSrc(message, id);
-    setMessageNumber(message, nMessage);
+    setMessageNumber(message, n_message);
 
-    char msgToSend[MAX_MSG_LEN];
-    serialized(message, msgToSend);
-    char *args[] = { cmd, msgToSend };
+    char msg_to_send[MAX_MSG_LEN];
+    serialized(message, msg_to_send);
+    char *args[] = { cmd, msg_to_send };
     int returnCode = send_cmd(2, args);
     return returnCode;
 }
@@ -514,8 +514,8 @@ int send_lora_chat_internal(char *cmd, Message *message) {
 void send_pong(Message m, netdev_lora_rx_info_t packet_info) {
     return; 
 
-    setDest(&msgToSend, m.src, false);
-    setAction(&msgToSend, PONG);
+    setDest(&msg_to_send, m.src, false);
+    setAction(&msg_to_send, PONG);
     
     int payloadSize = snprintf(NULL, 0, "RSSI: %i, SNR: %i",
         packet_info.rssi, (int)packet_info.snr) + 1;
@@ -525,10 +525,10 @@ void send_pong(Message m, netdev_lora_rx_info_t packet_info) {
     snprintf(tempPayload, payloadSize, "RSSI: %i, SNR: %i",
             packet_info.rssi, (int)packet_info.snr);
 
-    setPayload(&msgToSend, tempPayload);
+    setPayload(&msg_to_send, tempPayload);
     
 
-    //send_lora_chat_internal("pong", &msgToSend);
+    //send_lora_chat_internal("pong", &msg_to_send);
 }
 
 void handle_message(Message m, netdev_lora_rx_info_t packet_info) {
@@ -560,7 +560,7 @@ void handle_message(Message m, netdev_lora_rx_info_t packet_info) {
 
         }
     } else {
-        printf("Ignoring\n");
+        //printf("Ignoring\n");
     }
 
     
@@ -580,11 +580,11 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
         }
     }
     else {
-        size_t len;
+        //size_t len;
         netdev_lora_rx_info_t packet_info;
         switch (event) {
         case NETDEV_EVENT_RX_STARTED:
-            puts("Data reception started");
+            //puts("Data reception started");
             break;
 
         case NETDEV_EVENT_RX_COMPLETE:
@@ -596,8 +596,8 @@ static void _event_cb(netdev_t *dev, netdev_event_t event)
                 packet_info.rssi, (int)packet_info.snr,
                 sx127x_get_time_on_air((const sx127x_t *)dev, len));
             */
-            parseMessage(&msgReceived, message);
-            handle_message(msgReceived, packet_info);
+            parseMessage(&msg_received, message);
+            handle_message(msg_received, packet_info);
 
             break;
 
@@ -749,6 +749,7 @@ int send_lora_chat_cmd(int argc, char **argv) {
     }
     
     setPayload(&msg_to_send, argv[2]);
+    setAction(&msg_to_send, NONE);
     
     return send_lora_chat_internal(argv[0], &msg_to_send);
 }
@@ -834,9 +835,9 @@ int sos_cmd(int argc, char **argv) {
         snprintf(tempPayload, payloadSize, "%.5f,%.5f", current_coords.latitude, current_coords.longitude);
         setPayload(&msg_to_send, tempPayload);
     } else {
-        int payloadSize = snprintf(NULL, 0, "%.5f,%.5f", argv[1], argv[2]);
+        int payloadSize = snprintf(NULL, 0, "%s,%s", argv[1], argv[2]);
         char tempPayload[payloadSize + 1];
-        snprintf(tempPayload, payloadSize, "%.5f,%.5f", argv[1], argv[2]);
+        snprintf(tempPayload, payloadSize, "%s,%s", argv[1], argv[2]);
         setPayload(&msg_to_send, tempPayload);
     }
 
@@ -844,7 +845,7 @@ int sos_cmd(int argc, char **argv) {
 }
 
 int join_cmd(int argc, char **argv) {
-    if (argc <= 1 || strlen(argv[2] > ID_SIZE)) {
+    if (argc <= 1 || strlen(argv[2]) > ID_SIZE) {
         puts("usage: join <channel_id (8 bytes max)>");
         return -1;
     }
@@ -859,9 +860,11 @@ int leave_cmd(int argc, char **argv) {
     if (argc >= 1) {
         puts("usage: leave");
         return -1;
+
+        printf("%s", argv[0]);
     }
 
-    channel_joined[0] = "\0";
+    channel_joined[0] = 0;
     puts("channel left");
 
     return 0;
@@ -883,6 +886,8 @@ int set_coordinates_cmd(int argc, char **argv) {
     } else {
         current_coords.altitude = 0.0f;
     }
+
+    return 0;
 }
 
 static const shell_command_t shell_commands[] = {
