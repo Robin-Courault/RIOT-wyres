@@ -53,9 +53,9 @@
 #define MSG_TYPE_ISR            (0x3456)
 
 #define ID_SIZE                 (8)
-#define MIN_MSG_SIZE                (ID_SIZE*2+3+__SIZEOF_INT__+1)
-#define PING_MIN_MSG_SIZE           (MIN_MSG_SIZE+4)
-#define IAM_MIN_MSG_SIZE            (MIN_MSG_SIZE+3)
+#define MIN_MSG_SIZE            (ID_SIZE*2+3+__SIZEOF_INT__+1)
+#define PING_MIN_MSG_SIZE       (MIN_MSG_SIZE+4)
+#define IAM_MIN_MSG_SIZE        (MIN_MSG_SIZE+3)
 
 static char stack[SX127X_STACKSIZE];
 static kernel_pid_t _recv_pid;
@@ -63,6 +63,8 @@ static kernel_pid_t _recv_pid;
 static char message[128];
 static sx127x_t sx127x;
 
+static Message msgToSend;
+static Message msgReceived; 
 static char id[ID_SIZE+1]; // +1 for EOS
 static uint8_t nMessage;
 
@@ -654,7 +656,6 @@ int send_lora_chat_internal(char *cmd, Message *message) {
     serialized(message, msgToSend);
     char *args[] = { cmd, msgToSend };
     int returnCode = send_cmd(2, args);
-    free(message);
     return returnCode;
 }
 
@@ -664,12 +665,11 @@ int send_lora_chat_cmd(int argc, char **argv) {
         return -1;
     }
 
-    Message *message = malloc(sizeof(Message));
     // TODO: check if argv[1] is a channel
-    setDest(message, argv[1], false);
-    setPayload(message, argv[2]);
+    setDest(&msgToSend, argv[1], false);
+    setPayload(&msgToSend, argv[2]);
     
-    return send_lora_chat_internal(argv[0], message);
+    return send_lora_chat_internal(argv[0], &msgToSend);
 }
 
 int id_cmd(int argc, char **argv) {
@@ -705,12 +705,11 @@ int ping_cmd(int argc, char **argv) {
         return -1;
     }
 
-    Message *message = malloc(sizeof(Message));
     // TODO: check if argv[1] is a channel
-    setDest(message, argv[1], false);
-    setAction(message, PING);
+    setDest(&msgToSend, argv[1], false);
+    setAction(&msgToSend, PING);
 
-    return send_lora_chat_internal(argv[0], message);
+    return send_lora_chat_internal(argv[0], &msgToSend);
 }
 
 int iam_cmd(int argc, char **argv) {
@@ -719,17 +718,16 @@ int iam_cmd(int argc, char **argv) {
         return -1;
     }
 
-    Message * message = malloc(sizeof(Message));
     // TODO: check if argv[1] is a channel
-    setDest(message, argv[1], false);
-    setAction(message, IAM);
+    setDest(&msgToSend, argv[1], false);
+    setAction(&msgToSend, IAM);
 
     int payloadSize = snprintf(NULL, 0, "Companion de %s", argv[2]);
     char tempPayload[payloadSize];
     snprintf(tempPayload, payloadSize, "Companion de %s", argv[2]);
-    setPayload(message, tempPayload);
+    setPayload(&msgToSend, tempPayload);
 
-    return send_lora_chat_internal(argv[0], message);
+    return send_lora_chat_internal(argv[0], &msgToSend);
 }
 
 int join(int argc, char **argv) {
