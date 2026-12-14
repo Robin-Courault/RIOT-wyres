@@ -59,7 +59,7 @@ const char *getAction(const Message *msg) {
   if (msg->message_number < 0 || msg->message_number > 6) {
     return action_strings[6];
   }
-  return action_strings[msg->message_number];
+  return action_strings[msg->action];
 }
 
 const char *getPayload(const Message *msg) { return msg->payload; }
